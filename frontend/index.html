@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Campus Loyalty Token (CLT) — Educational Shared-Ledger Prototype</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="disclaimer-bar" role="note" aria-label="Educational prototype disclaimer">
+      <div class="container disclaimer-inner">
+        <span class="badge badge-coral">PROTOTYPE ONLY</span>
+        <p>
+          Educational shared-ledger demonstration (fixed 1,000 CLT supply).
+          <strong>NOT</strong> a real payment, checkout, merchant settlement, or offline-value system.
+        </p>
+      </div>
+    </div>
+
+    <header class="site-header">
+      <div class="container header-grid">
+        <div class="brand-block">
+          <div class="brand-mark" aria-hidden="true">CLT</div>
+          <div>
+            <h1>Campus Loyalty Token</h1>
+            <p class="subtitle">Zero-build ERC-20 Shared-Ledger &amp; Delegation Prototype</p>
+          </div>
+        </div>
+
+        <div class="wallet-controls">
+          <div class="network-pill" id="networkPill">
+            <span class="status-dot" id="networkDot" aria-hidden="true"></span>
+            <span id="networkLabel">Wallet Disconnected</span>
+          </div>
+          <div class="switch-group">
+            <button type="button" class="btn btn-outline-light btn-sm" id="switchLocalBtn">
+              Hardhat (31337)
+            </button>
+            <button type="button" class="btn btn-outline-light btn-sm" id="switchSepoliaBtn">
+              Sepolia (11155111)
+            </button>
+          </div>
+          <button type="button" class="btn btn-coral" id="connectBtn">
+            Connect MetaMask
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container main-stack">
+      <section class="alert-banner hidden" id="guardBanner" role="alert">
+        <div class="alert-content">
+          <strong id="guardTitle">Network or Wallet Action Required</strong>
+          <p id="guardMessage"></p>
+        </div>
+        <div class="alert-actions" id="guardActions"></div>
+      </section>
+
+      <section class="card" aria-labelledby="readoutsHeading">
+        <div class="section-head">
+          <div>
+            <h2 id="readoutsHeading">On-Chain Ledger Readouts</h2>
+            <p class="muted" id="lastSyncText">Connect MetaMask on Hardhat (31337) or Sepolia (11155111) to load live contract state.</p>
+          </div>
+          <button type="button" class="btn btn-plum btn-sm" id="refreshBtn" disabled>
+            Refresh Ledger
+          </button>
+        </div>
+
+        <div class="stats-grid">
+          <article class="stat-tile">
+            <span class="stat-label">Token Identity</span>
+            <strong class="stat-value" id="tokenIdentityValue">Campus Loyalty Token (CLT)</strong>
+            <span class="stat-meta" id="tokenDecimalsValue">18 decimals &middot; Fixed supply</span>
+          </article>
+
+          <article class="stat-tile">
+            <span class="stat-label">Total Supply</span>
+            <strong class="stat-value" id="totalSupplyValue">— CLT</strong>
+            <span class="stat-meta">Minted once in constructor</span>
+          </article>
+
+          <article class="stat-tile stat-tile-accent">
+            <span class="stat-label">Connected Wallet Balance</span>
+            <strong class="stat-value" id="balanceValue">— CLT</strong>
+            <span class="stat-meta mono-wrap" id="connectedAccountValue">Not connected</span>
+          </article>
+
+          <article class="stat-tile">
+            <span class="stat-label">Deployed Contract</span>
+            <strong class="stat-value mono-wrap stat-address" id="contractAddressValue">Not configured</strong>
+            <div class="stat-links">
+              <button type="button" class="link-btn hidden" id="copyContractBtn">Copy Address</button>
+              <a
+                class="ext-link hidden"
+                id="contractExplorerLink"
+                href="#"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                View on Sepolia Etherscan
+              </a>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="card hidden" id="txBanner" aria-live="polite">
+        <div class="tx-banner-inner">
+          <div>
+            <span class="badge" id="txStatusBadge">PENDING</span>
+            <strong id="txStatusTitle">Transaction Status</strong>
+            <p class="muted" id="txStatusMessage"></p>
+            <p class="mono-wrap tx-hash-line hidden" id="txHashRow">
+              Hash: <span id="txHashText"></span>
+            </p>
+          </div>
+          <a
+            class="btn btn-outline-plum btn-sm hidden"
+            id="txExplorerLink"
+            href="#"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Sepolia Etherscan
+          </a>
+        </div>
+      </section>
+
+      <section class="actions-grid" aria-label="Core ERC-20 Ledger Actions">
+        <article class="card">
+          <h2>Direct Transfer</h2>
+          <p class="muted">Send CLT directly from your connected wallet to another address.</p>
+          <form id="transferForm" class="form-stack" novalidate>
+            <label class="field">
+              <span>Recipient Address (0x...)</span>
+              <input
+                type="text"
+                id="transferTo"
+                placeholder="0x70997970C51812dc3A010C7d01b50e0d17dc79C8"
+                autocomplete="off"
+                spellcheck="false"
+                required
+              />
+            </label>
+            <label class="field">
+              <span>Amount (CLT)</span>
+              <input
+                type="text"
+                id="transferAmount"
+                inputmode="decimal"
+                placeholder="e.g. 12.5"
+                autocomplete="off"
+                required
+              />
+            </label>
+            <button type="submit" class="btn btn-coral" data-requires-contract>
+              Send Transfer
+            </button>
+          </form>
+        </article>
+
+        <article class="card">
+          <h2>Approve &amp; Revoke Allowance</h2>
+          <p class="muted">Delegate spending authority to a spender address, or revoke back to 0 CLT.</p>
+          <form id="approveForm" class="form-stack" novalidate>
+            <label class="field">
+              <span>Spender Address (0x...)</span>
+              <input
+                type="text"
+                id="approveSpender"
+                placeholder="0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC"
+                autocomplete="off"
+                spellcheck="false"
+                required
+              />
+            </label>
+            <label class="field">
+              <span>Allowance Amount (CLT)</span>
+              <input
+                type="text"
+                id="approveAmount"
+                inputmode="decimal"
+                placeholder="e.g. 50"
+                autocomplete="off"
+                required
+              />
+            </label>
+            <div class="btn-row">
+              <button type="submit" class="btn btn-coral" data-requires-contract>
+                Approve Allowance
+              </button>
+              <button type="button" class="btn btn-outline-plum" id="revokeBtn" data-requires-contract>
+                Revoke Allowance (0)
+              </button>
+            </div>
+          </form>
+        </article>
+
+        <article class="card">
+          <h2>Delegated Transfer (transferFrom)</h2>
+          <p class="muted">Spend from an owner's approved allowance as the connected spender.</p>
+          <form id="transferFromForm" class="form-stack" novalidate>
+            <label class="field">
+              <span>Owner Address (From)</span>
+              <input
+                type="text"
+                id="fromOwner"
+                placeholder="0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"
+                autocomplete="off"
+                spellcheck="false"
+                required
+              />
+            </label>
+            <label class="field">
+              <span>Destination Address (To)</span>
+              <input
+                type="text"
+                id="fromTo"
+                placeholder="0x90F79bf6EB2c4f870365E785982E1f101E93b906"
+                autocomplete="off"
+                spellcheck="false"
+                required
+              />
+            </label>
+            <label class="field">
+              <span>Amount (CLT)</span>
+              <input
+                type="text"
+                id="fromAmount"
+                inputmode="decimal"
+                placeholder="e.g. 10"
+                autocomplete="off"
+                required
+              />
+            </label>
+            <button type="submit" class="btn btn-plum" data-requires-contract>
+              Execute transferFrom
+            </button>
+          </form>
+        </article>
+
+        <article class="card">
+          <h2>Allowance Inspector</h2>
+          <p class="muted">Verify remaining delegated CLT allowance between any owner and spender.</p>
+          <form id="allowanceCheckForm" class="form-stack" novalidate>
+            <label class="field">
+              <span>Owner Address</span>
+              <div class="input-with-btn">
+                <input
+                  type="text"
+                  id="checkOwner"
+                  placeholder="0x..."
+                  autocomplete="off"
+                  spellcheck="false"
+                  required
+                />
+                <button type="button" class="btn btn-outline-plum btn-sm" id="useMyAddressBtn">
+                  Use Mine
+                </button>
+              </div>
+            </label>
+            <label class="field">
+              <span>Spender Address</span>
+              <input
+                type="text"
+                id="checkSpender"
+                placeholder="0x..."
+                autocomplete="off"
+                spellcheck="false"
+                required
+              />
+            </label>
+            <button type="submit" class="btn btn-outline-plum" data-requires-contract>
+              Check Allowance
+            </button>
+          </form>
+          <div class="inspector-result" id="allowanceResultBox">
+            Remaining Allowance: <strong id="allowanceResultValue">— CLT</strong>
+          </div>
+        </article>
+      </section>
+
+      <section class="card" aria-labelledby="catalogHeading">
+        <div class="section-head">
+          <div>
+            <h2 id="catalogHeading">Simulated Perk Redemption Catalog</h2>
+            <p class="muted">
+              Prototype preview tiers (5, 10, 20 CLT). Confirming executes a standard ERC-20
+              <code>transfer</code> to a demo treasury address &mdash; no real goods, checkout, or merchant settlement occurs.
+            </p>
+          </div>
+          <span class="badge badge-plum">SIMULATED PREVIEW</span>
+        </div>
+
+        <div class="catalog-grid">
+          <article class="tier-card">
+            <div class="tier-top">
+              <span class="tier-cost">5 CLT</span>
+              <span class="badge badge-soft">Tier 1</span>
+            </div>
+            <h3>Campus Coffee Voucher Preview</h3>
+            <p class="muted">Simulated small-tier perk preview demonstrating a 5 CLT ledger transfer.</p>
+            <button
+              type="button"
+              class="btn btn-coral redeem-trigger"
+              data-tier-name="Campus Coffee Voucher Preview"
+              data-tier-amount="5"
+              data-requires-contract
+            >
+              Preview 5 CLT Redemption
+            </button>
+          </article>
+
+          <article class="tier-card">
+            <div class="tier-top">
+              <span class="tier-cost">10 CLT</span>
+              <span class="badge badge-soft">Tier 2</span>
+            </div>
+            <h3>Study Room Priority Preview</h3>
+            <p class="muted">Simulated mid-tier perk preview demonstrating a 10 CLT ledger transfer.</p>
+            <button
+              type="button"
+              class="btn btn-coral redeem-trigger"
+              data-tier-name="Study Room Priority Preview"
+              data-tier-amount="10"
+              data-requires-contract
+            >
+              Preview 10 CLT Redemption
+            </button>
+          </article>
+
+          <article class="tier-card">
+            <div class="tier-top">
+              <span class="tier-cost">20 CLT</span>
+              <span class="badge badge-soft">Tier 3</span>
+            </div>
+            <h3>Makerspace Lab Credit Preview</h3>
+            <p class="muted">Simulated high-tier perk preview demonstrating a 20 CLT ledger transfer.</p>
+            <button
+              type="button"
+              class="btn btn-coral redeem-trigger"
+              data-tier-name="Makerspace Lab Credit Preview"
+              data-tier-amount="20"
+              data-requires-contract
+            >
+              Preview 20 CLT Redemption
+            </button>
+          </article>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="historyHeading">
+        <div class="section-head">
+          <div>
+            <h2 id="historyHeading">Recent Transaction History</h2>
+            <p class="muted">Bounded local log (last 15 actions in browser storage) for the active network.</p>
+          </div>
+          <button type="button" class="btn btn-outline-plum btn-sm" id="clearHistoryBtn">
+            Clear History
+          </button>
+        </div>
+
+        <div class="history-list" id="historyList">
+          <p class="muted empty-state">No transactions recorded in this browser yet.</p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <p>
+          <strong>Campus Loyalty Token (CLT)</strong> &middot; Standard OpenZeppelin ERC-20 (Solidity 0.8.20) &middot; Fixed 1,000 CLT Supply.
+        </p>
+        <p class="muted">
+          No external minting, burning, fees, admin privileges, or real-world monetary/merchant settlement.
+        </p>
+      </div>
+    </footer>
+
+    <dialog id="redeemModal" class="modal" aria-labelledby="modalTitle">
+      <div class="modal-card">
+        <div class="modal-head">
+          <span class="badge badge-coral">SIMULATED PERK PREVIEW</span>
+          <button type="button" class="close-btn" id="closeModalBtn" aria-label="Close preview">&times;</button>
+        </div>
+        <h2 id="modalTitle">Confirm Simulated Redemption</h2>
+        <p class="muted" id="modalSubtitle"></p>
+
+        <div class="modal-summary">
+          <div>
+            <span class="stat-label">Preview Perk Tier</span>
+            <strong id="modalTierName">—</strong>
+          </div>
+          <div>
+            <span class="stat-label">Simulated Ledger Amount</span>
+            <strong id="modalTierAmount">— CLT</strong>
+          </div>
+        </div>
+
+        <form id="redeemConfirmForm" class="form-stack" novalidate>
+          <label class="field">
+            <span>Demo Treasury / Sink Address (0x...)</span>
+            <input
+              type="text"
+              id="redeemSinkAddress"
+              autocomplete="off"
+              spellcheck="false"
+              required
+            />
+          </label>
+          <p class="modal-warning">
+            Explicit Confirmation: Clicking confirm submits a standard ERC-20 <code>transfer()</code>
+            on the active test network. This does <strong>not</strong> process a real payment,
+            purchase, or merchant settlement.
+          </p>
+          <div class="btn-row">
+            <button type="button" class="btn btn-outline-plum" id="cancelModalBtn">Cancel</button>
+            <button type="submit" class="btn btn-coral" id="confirmRedeemBtn">
+              Confirm Simulated Redemption
+            </button>
+          </div>
+        </form>
+      </div>
+    </dialog>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
